@@ -41,6 +41,9 @@ export async function POST(req: NextRequest) {
     result.note = "Botga /start yozilgan chat topilmadi";
   }
 
+  // Chat topilmasa webhook ulanmaydi: botga /start yozib, sozlashni qayta chaqirish kerak
+  if (!chat) return NextResponse.json({ ok: true, ...result });
+
   // 2) Webhook
   await tg("setWebhook", {
     url: `${origin}/api/telegram/webhook`,
