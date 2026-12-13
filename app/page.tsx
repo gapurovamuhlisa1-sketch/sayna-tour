@@ -8,7 +8,7 @@ import ContactLink from "@/components/ContactLink";
 
 const PHONE = process.env.NEXT_PUBLIC_PHONE || "+998 94 436 66 44";
 const TELEGRAM = process.env.NEXT_PUBLIC_TELEGRAM_CHANNEL_URL || "#";
-const INSTAGRAM = process.env.NEXT_PUBLIC_INSTAGRAM_URL || "#";
+const INSTAGRAM = process.env.NEXT_PUBLIC_INSTAGRAM_URL || "";
 
 const REASONS = [
   { big: "6000+", text: "mijoz biz bilan dam oldi" },
@@ -91,7 +91,7 @@ export default function Home() {
         </ContactLink>
         <div className="footer-links">
           <ContactLink href={TELEGRAM} method="telegram">Telegram</ContactLink>
-          <ContactLink href={INSTAGRAM} method="instagram">Instagram</ContactLink>
+          {INSTAGRAM && <ContactLink href={INSTAGRAM} method="instagram">Instagram</ContactLink>}
         </div>
       </footer>
       <StickyBar phone={PHONE} />
