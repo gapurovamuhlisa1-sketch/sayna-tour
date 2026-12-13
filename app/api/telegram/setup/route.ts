@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { tg } from "@/lib/telegram";
+import { tg, webhookSecret } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 
@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 type Update = { message?: { chat: { id: number; type: string; title?: string; first_name?: string } } };
 
 export async function POST(req: NextRequest) {
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const secret = webhookSecret();
   if (!secret || req.headers.get("x-setup-secret") !== secret) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }

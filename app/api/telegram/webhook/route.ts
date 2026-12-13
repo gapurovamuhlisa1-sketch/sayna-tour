@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { BUY_BUTTON, escapeHtml, tg } from "@/lib/telegram";
+import { BUY_BUTTON, escapeHtml, tg, webhookSecret } from "@/lib/telegram";
 import { sendCapiEvent } from "@/lib/meta-capi";
 import { normalizeUzPhone } from "@/lib/phone";
 
@@ -68,7 +68,7 @@ function parseAmount(input: string): { value: number; currency: string; label: s
 
 export async function POST(req: NextRequest) {
   // Faqat Telegram'dan kelgan so'rovlar (setWebhook dagi secret_token)
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const secret = webhookSecret();
   if (!secret || req.headers.get("x-telegram-bot-api-secret-token") !== secret) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }

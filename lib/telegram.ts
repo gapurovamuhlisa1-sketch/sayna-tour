@@ -1,4 +1,13 @@
 import "server-only";
+import { createHash } from "crypto";
+
+/** Webhook maxfiy kaliti: alohida berilmasa, bot tokenidan avtomatik hosil qilinadi */
+export function webhookSecret(): string | undefined {
+  if (process.env.TELEGRAM_WEBHOOK_SECRET) return process.env.TELEGRAM_WEBHOOK_SECRET;
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return undefined;
+  return createHash("sha256").update("sayna-webhook:" + token).digest("hex").slice(0, 48);
+}
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
