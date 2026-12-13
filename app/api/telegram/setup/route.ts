@@ -8,15 +8,17 @@ export const runtime = "nodejs";
   1) botga /start yozgan chatni topadi (TELEGRAM_CHAT_ID uchun),
   2) "Sotib oldi" / "Sifatli mijoz" tugmalari uchun webhook'ni shu saytga ulaydi,
   3) chatga sinov xabari yuboradi.
-  Faqat POST va to'g'ri "x-setup-secret" sarlavhasi (TELEGRAM_WEBHOOK_SECRET) bilan ishlaydi.
+  Faqat POST, va faqat TELEGRAM_CHAT_ID hali "auto" bo'lgan paytda ishlaydi.
 */
 
 type Update = { message?: { chat: { id: number; type: string; title?: string; first_name?: string } } };
 
 export async function POST(req: NextRequest) {
+  // Faqat bir marta: TELEGRAM_CHAT_ID hali "auto" bo'lgandagina ishlaydi.
+  // Chat ID Vercel'ga yozilgach, bu yo'l butunlay yopiladi.
   const secret = webhookSecret();
-  if (!secret || req.headers.get("x-setup-secret") !== secret) {
-    return NextResponse.json({ ok: false }, { status: 401 });
+  if (!secret || (process.env.TELEGRAM_CHAT_ID || "auto") !== "auto") {
+    return NextResponse.json({ ok: false, error: "Sozlash allaqachon bajarilgan" }, { status: 403 });
   }
 
   const origin = req.nextUrl.origin;
