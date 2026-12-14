@@ -17,12 +17,24 @@ export function escapeHtml(s: string): string {
 export async function tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN .env.local da yo'q");
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
+  // Tarmoq uzilsa (ECONNRESET va h.k.) 3 martagacha qayta urinamiz — ariza yo'qolmasin
+  let res: Response | undefined;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.status >= 500 && attempt < 3) throw new Error(`Telegram ${res.status}`);
+      break;
+    } catch (err) {
+      if (attempt >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
     const err = new Error(`Telegram ${method} xatosi ${res.status}: ${data.description ?? ""}`) as Error & {
