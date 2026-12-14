@@ -20,6 +20,8 @@ type TgMessage = {
   text?: string;
   reply_to_message?: TgMessage;
   new_chat_members?: TgUser[];
+  group_chat_created?: boolean;
+  supergroup_chat_created?: boolean;
   migrate_to_chat_id?: number;
 };
 type TgUpdate = {
@@ -156,8 +158,9 @@ export async function POST(req: NextRequest) {
     const m = update.message;
 
     // Bot guruhga qo'shildi yoki /id buyrug'i — chat ID ni ko'rsatamiz (sozlash uchun)
-    const addedMe = m?.new_chat_members?.some((u) => u.id === botId());
-    if (m && (addedMe || /^\/id(@\w+)?$/.test(m.text?.trim() ?? ""))) {
+    const addedMe =
+      m?.group_chat_created || m?.supergroup_chat_created || m?.new_chat_members?.some((u) => u.id === botId());
+    if (m && (addedMe || /^\/(id|start)(@\w+)?$/.test(m.text?.trim() ?? ""))) {
       const connected = allowedChat(m.chat.id);
       await tg("sendMessage", {
         chat_id: m.chat.id,
