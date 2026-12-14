@@ -234,6 +234,23 @@ export async function POST(req: NextRequest) {
 }
 
 // Brauzerda ochilsa — ishlayotganini ko'rsatadi
-export function GET() {
-  return NextResponse.json({ ok: true, service: "Sayna Tour Telegram webhook", button: BUY_BUTTON.inline_keyboard[0][0].text });
+export async function GET() {
+  // Tashxis: webhook holati va bot sozlamalari (maxfiy ma'lumot qaytarmaydi)
+  const info = await tg<Record<string, unknown>>("getWebhookInfo", {}).catch((e): Record<string, unknown> => ({ error: String(e) }));
+  const me = await tg<Record<string, unknown>>("getMe", {}).catch((e): Record<string, unknown> => ({ error: String(e) }));
+  return NextResponse.json({
+    ok: true,
+    service: "Sayna Tour Telegram webhook",
+    button: BUY_BUTTON.inline_keyboard[0][0].text,
+    webhook: {
+      url: info.url,
+      pending: info.pending_update_count,
+      last_error: info.last_error_message,
+      last_error_date: info.last_error_date ? new Date(Number(info.last_error_date) * 1000).toISOString() : undefined,
+      allowed_updates: info.allowed_updates,
+      error: info.error,
+    },
+    bot: { username: me.username, can_join_groups: me.can_join_groups, reads_all_group_messages: me.can_read_all_group_messages },
+    chats: chatIds().length,
+  });
 }
