@@ -25,9 +25,26 @@ export async function tg<T = unknown>(method: string, body: Record<string, unkno
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
-    throw new Error(`Telegram ${method} xatosi ${res.status}: ${data.description ?? ""}`);
+    const err = new Error(`Telegram ${method} xatosi ${res.status}: ${data.description ?? ""}`) as Error & {
+      migrateTo?: number;
+    };
+    err.migrateTo = data.parameters?.migrate_to_chat_id;
+    throw err;
   }
   return data.result as T;
+}
+
+/** TELEGRAM_CHAT_ID: bir yoki bir nechta chat (vergul bilan). Arizalar birinchisiga yuboriladi. */
+export function chatIds(): string[] {
+  return (process.env.TELEGRAM_CHAT_ID || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s && s !== "auto");
+}
+
+/** Bot o'zining ID si (token boshidagi raqam) */
+export function botId(): number {
+  return Number((process.env.TELEGRAM_BOT_TOKEN || "").split(":")[0]) || 0;
 }
 
 /** Ariza xabari tagidagi tugma */
@@ -54,8 +71,8 @@ const ANSWER_LABELS: Record<string, string> = {
 };
 
 export async function sendLeadToTelegram(lead: LeadMessage): Promise<void> {
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!chatId || chatId === "auto") {
+  const chatId = chatIds()[0];
+  if (!chatId) {
     throw new Error("TELEGRAM_CHAT_ID .env.local da yo'q");
   }
 
@@ -81,11 +98,21 @@ export async function sendLeadToTelegram(lead: LeadMessage): Promise<void> {
   if (lead.pageUrl) lines.push("", `🔗 ${escapeHtml(lead.pageUrl)}`);
   lines.push("", "<i>Gaplashgach jiddiy mijoz bo'lsa «⭐ Sifatli mijoz», to'lov qilgach «✅ Sotib oldi» tugmasini bosing.</i>");
 
-  await tg("sendMessage", {
-    chat_id: chatId,
-    text: lines.join("\n"),
-    parse_mode: "HTML",
-    disable_web_page_preview: true,
-    reply_markup: BUY_BUTTON,
-  });
+  const send = (chat_id: string | number) =>
+    tg("sendMessage", {
+      chat_id,
+      text: lines.join("\n"),
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      reply_markup: BUY_BUTTON,
+    });
+  try {
+    await send(chatId);
+  } catch (err) {
+    // Guruh "supergroup" ga aylangan bo'lsa — yangi ID ga yuboramiz
+    const to = (err as { migrateTo?: number }).migrateTo;
+    if (!to) throw err;
+    console.error(`TELEGRAM_CHAT_ID ni ${to} ga almashtiring (guruh yangilangan)`);
+    await send(to);
+  }
 }

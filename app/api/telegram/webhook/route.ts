@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { BUY_BUTTON, escapeHtml, tg, webhookSecret } from "@/lib/telegram";
+import { BUY_BUTTON, botId, chatIds, escapeHtml, tg, webhookSecret } from "@/lib/telegram";
 import { sendCapiEvent } from "@/lib/meta-capi";
 import { normalizeUzPhone } from "@/lib/phone";
 
@@ -11,14 +11,16 @@ export const runtime = "nodejs";
   Ma'lumotlar bazasi kerak emas: ism va telefon ariza xabarining o'zidan o'qiladi.
 */
 
-type TgUser = { id: number; first_name?: string };
-type TgChat = { id: number };
+type TgUser = { id: number; first_name?: string; last_name?: string; username?: string };
+type TgChat = { id: number; type?: string; title?: string };
 type TgMessage = {
   message_id: number;
   chat: TgChat;
   from?: TgUser;
   text?: string;
   reply_to_message?: TgMessage;
+  new_chat_members?: TgUser[];
+  migrate_to_chat_id?: number;
 };
 type TgUpdate = {
   message?: TgMessage;
@@ -28,8 +30,13 @@ type TgUpdate = {
 const ok = () => NextResponse.json({ ok: true });
 
 function allowedChat(chatId: number): boolean {
-  const allowed = process.env.TELEGRAM_CHAT_ID;
-  return !!allowed && String(chatId) === allowed.trim();
+  return chatIds().includes(String(chatId));
+}
+
+/** Tugmani bosgan / summani yozgan menejer ismi */
+function who(u?: TgUser): string {
+  if (!u) return "";
+  return [u.first_name, u.last_name].filter(Boolean).join(" ") || (u.username ? "@" + u.username : "");
 }
 
 /** Ariza xabaridan ism va telefonni o'qiydi */
@@ -104,7 +111,7 @@ export async function POST(req: NextRequest) {
           chat_id: msg.chat.id,
           message_id: msg.message_id,
           reply_markup: { inline_keyboard: [[
-            { text: "⭐ Sifatli ✓", callback_data: "qdone" },
+            { text: `⭐ Sifatli ✓ ${who(cq.from)}`.slice(0, 60), callback_data: "qdone" },
             { text: "✅ Sotib oldi", callback_data: "buy" },
           ]] },
         }).catch(() => {});
@@ -135,6 +142,7 @@ export async function POST(req: NextRequest) {
             `👤 Ism: ${escapeHtml(name || "-")}`,
             `📞 Telefon: +${phone}`,
             `#lead${msg.message_id}`,
+            `🧑‍💼 Menejer: ${escapeHtml(who(cq.from) || "-")}`,
             "",
             "Shu xabarga <b>javob (reply)</b> qilib yozing, masalan: <code>1200$</code> yoki <code>14 500 000</code>",
           ].join("\n"),
@@ -145,8 +153,31 @@ export async function POST(req: NextRequest) {
       return ok();
     }
 
-    // 2) Menejer summani yozdi (bot so'roviga reply)
     const m = update.message;
+
+    // Bot guruhga qo'shildi yoki /id buyrug'i — chat ID ni ko'rsatamiz (sozlash uchun)
+    const addedMe = m?.new_chat_members?.some((u) => u.id === botId());
+    if (m && (addedMe || /^\/id(@\w+)?$/.test(m.text?.trim() ?? ""))) {
+      const connected = allowedChat(m.chat.id);
+      await tg("sendMessage", {
+        chat_id: m.chat.id,
+        parse_mode: "HTML",
+        text: connected
+          ? `✅ Bu chat ulangan — yangi arizalar shu yerga keladi.\nChat ID: <code>${m.chat.id}</code>`
+          : `👋 Salom! Bu chatning ID si: <code>${m.chat.id}</code>\nArizalar shu yerga kelishi uchun bu ID saytga ulanishi kerak.`,
+      });
+      return ok();
+    }
+    if (m?.migrate_to_chat_id) {
+      await tg("sendMessage", {
+        chat_id: m.migrate_to_chat_id,
+        parse_mode: "HTML",
+        text: `ℹ️ Guruh yangilandi. Yangi chat ID: <code>${m.migrate_to_chat_id}</code> — saytdagi TELEGRAM_CHAT_ID ni shunga almashtiring.`,
+      }).catch(() => {});
+      return ok();
+    }
+
+    // 2) Menejer summani yozdi (bot so'roviga reply)
     const prompt = m?.reply_to_message;
     if (m?.text && prompt?.text?.includes("#lead") && allowedChat(m.chat.id)) {
       const leadMsgId = Number(prompt.text.match(/#lead(\d+)/)?.[1]);
@@ -184,13 +215,13 @@ export async function POST(req: NextRequest) {
       await tg("editMessageReplyMarkup", {
         chat_id: m.chat.id,
         message_id: leadMsgId,
-        reply_markup: { inline_keyboard: [[{ text: `✅ Sotildi — ${amount.label}`, callback_data: "done" }]] },
+        reply_markup: { inline_keyboard: [[{ text: `✅ Sotildi — ${amount.label} · ${who(m.from)}`.slice(0, 64), callback_data: "done" }]] },
       }).catch(() => {});
 
       await tg("sendMessage", {
         chat_id: m.chat.id,
         reply_to_message_id: m.message_id,
-        text: `✅ Sotuv Metaga yuborildi: ${amount.label}\n👤 ${name || "-"} · +${phone}`,
+        text: `✅ Sotuv Metaga yuborildi: ${amount.label}\n👤 ${name || "-"} · +${phone}\n🧑‍💼 Sotdi: ${who(m.from) || "-"}`,
       });
     }
   } catch (err) {
