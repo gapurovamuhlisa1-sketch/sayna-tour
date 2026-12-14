@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
   }
 
   // CAPI xatosi arizani to'xtatmasligi kerak
-  await sendCapiEvent({
+  const capi = await sendCapiEvent({
     eventName: "Lead",
     eventId,
     eventSourceUrl: pageUrl || process.env.NEXT_PUBLIC_SITE_URL,
@@ -86,7 +86,11 @@ export async function POST(req: NextRequest) {
     fbc: req.cookies.get("_fbc")?.value,
     phone,
     firstName: name,
-  }).catch((e) => console.error(e));
+  }).catch((e) => {
+    console.error(e);
+    return { ok: false, error: "CAPI so'rovi bajarilmadi" };
+  });
 
-  return NextResponse.json({ ok: true });
+  // capi: Meta Conversions API natijasi (tekshirish uchun; maxfiy ma'lumot qaytarilmaydi)
+  return NextResponse.json({ ok: true, capi: capi.ok ? "ok" : "xato" });
 }
