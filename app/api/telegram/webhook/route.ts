@@ -237,7 +237,7 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   // Webhook uzilib qolgan bo'lsa (?fix=1): navbatdagi xabarlardan guruhlarni topadi va webhookni qayta ulaydi.
   // Faqat webhook bo'sh bo'lganda ishlaydi — ishlab turgan ulanishga tegmaydi.
-  if (req.nextUrl.searchParams.get("fix") === "1") {
+  if (req.nextUrl.searchParams.get("fix") === "1") try {
     const cur = await tg<{ url?: string }>("getWebhookInfo", {});
     if (cur.url) return NextResponse.json({ ok: true, note: "webhook allaqachon ulangan", url: cur.url });
     const updates = await tg<TgUpdate[]>("getUpdates", { limit: 100, timeout: 0 }).catch(() => []);
@@ -249,6 +249,8 @@ export async function GET(req: NextRequest) {
     const url = `${req.nextUrl.origin}/api/telegram/webhook`;
     await tg("setWebhook", { url, secret_token: webhookSecret(), allowed_updates: ["message", "callback_query"] });
     return NextResponse.json({ ok: true, webhook: url, chats: [...chats].map(([id, c]) => ({ id, ...c })) });
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: String(e).slice(0, 300) });
   }
   // Tashxis: webhook holati va bot sozlamalari (maxfiy ma'lumot qaytarmaydi)
   const info = await tg<Record<string, unknown>>("getWebhookInfo", {}).catch((e): Record<string, unknown> => ({ error: String(e) }));
