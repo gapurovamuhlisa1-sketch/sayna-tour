@@ -41,7 +41,10 @@ export default function Flakes3D() {
         const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
         camera.position.z = 20;
         const pmrem = new THREE.PMREMGenerator(renderer);
-        const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        let env: import("three").Texture | null = null;
+        try {
+          env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        } catch {}
         scene.add(new THREE.HemisphereLight("#ffffff", "#9fb8e6", 1.4));
         const dl = new THREE.DirectionalLight("#ffffff", 2);
         dl.position.set(5, 8, 10);
@@ -137,7 +140,7 @@ export default function Flakes3D() {
           cancelAnimationFrame(raf);
           window.removeEventListener("resize", resize);
           window.removeEventListener("scroll", draw);
-          flakeGeo.dispose(); mat.dispose(); env.dispose(); pmrem.dispose();
+          flakeGeo.dispose(); mat.dispose(); env?.dispose(); pmrem.dispose();
           renderer.dispose();
           renderer.domElement.remove();
         };

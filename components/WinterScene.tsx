@@ -191,7 +191,12 @@ export default function WinterScene({ className = "", showcase = false }: { clas
 
       // --- 3D chemodan va uning atrofida uchayotgan samolyot ---
       const pmrem = new THREE.PMREMGenerator(renderer);
-      const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      let envMap: import("three").Texture | null = null;
+      try {
+        envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      } catch (err) {
+        console.warn("[3D] yaltiroq aks ettirish o'chirildi", err);
+      }
       const showGroup = new THREE.Group();
       const spin = new THREE.Group();
       const trailN = 60;
@@ -199,7 +204,7 @@ export default function WinterScene({ className = "", showcase = false }: { clas
       const trailGeo = new THREE.BufferGeometry();
       trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
       let plane: import("three").Group | null = null;
-      if (showcase) {
+      if (showcase) try {
         scene.add(camera);
         camera.add(showGroup);
         showGroup.add(spin);
@@ -257,7 +262,9 @@ export default function WinterScene({ className = "", showcase = false }: { clas
         const font = "Unbounded, Arial Black, sans-serif";
         const s1 = sticker((c) => {
           c.fillStyle = "#0b1c3d";
-          c.beginPath(); c.roundRect(4, 4, 248, 120, 26); c.fill();
+          c.beginPath();
+          c.moveTo(30, 4); c.arcTo(252, 4, 252, 124, 26); c.arcTo(252, 124, 4, 124, 26);
+          c.arcTo(4, 124, 4, 4, 26); c.arcTo(4, 4, 252, 4, 26); c.closePath(); c.fill();
           c.fillStyle = "#ffc857"; c.textAlign = "center";
           c.font = `800 46px ${font}`; c.fillText("SAYNA", 128, 62);
           c.fillStyle = "#fff"; c.font = `700 30px ${font}`; c.fillText("TOUR", 128, 104);
@@ -320,6 +327,9 @@ export default function WinterScene({ className = "", showcase = false }: { clas
           new THREE.PointsMaterial({ size: 0.09, color: "#ffffff", transparent: true, opacity: 0.75, depthWrite: false, fog: false })
         );
         showGroup.add(trail);
+      } catch (err) {
+        console.warn("[3D] chemodan yaratilmadi", err);
+        plane = null;
       }
 
       // --- O'lcham ---
@@ -443,7 +453,7 @@ export default function WinterScene({ className = "", showcase = false }: { clas
         io.disconnect();
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("scroll", onScroll);
-        envMap.dispose();
+        envMap?.dispose();
         pmrem.dispose();
         scene.traverse((o) => {
           const m = o as import("three").Mesh;
