@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Tilt from "./Tilt";
+import Reveal from "./Reveal";
 
 const VIDEOS = [
   { src: "/videos/otziv1.mp4", poster: "/videos/otziv1.jpg", label: "Sayohatchi fikri · 0:54" },
@@ -52,7 +53,9 @@ export default function VideoTestimonials() {
   return (
     <div className="video-grid">
       {VIDEOS.map((v, i) => (
-        <VideoCard key={v.src} {...v} index={i} />
+        <Reveal key={v.src} delay={i * 150} from={i === 0 ? "left" : i === 2 ? "right" : "up"}>
+          <VideoCard {...v} index={i} />
+        </Reveal>
       ))}
     </div>
   );

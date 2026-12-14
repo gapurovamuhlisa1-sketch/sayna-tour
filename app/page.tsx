@@ -5,6 +5,8 @@ import Tilt from "@/components/Tilt";
 import Snowfall from "@/components/Snowfall";
 import StickyBar from "@/components/StickyBar";
 import ContactLink from "@/components/ContactLink";
+import Flakes3D from "@/components/Flakes3D";
+import Reveal from "@/components/Reveal";
 
 const PHONE = process.env.NEXT_PUBLIC_PHONE || "+998 94 436 66 44";
 const TELEGRAM = process.env.NEXT_PUBLIC_TELEGRAM_CHANNEL_URL || "#";
@@ -19,6 +21,7 @@ const REASONS = [
 export default function Home() {
   return (
     <>
+      <Flakes3D />
       <header className="container header">
         <a href="#" className="logo" aria-label="Sayna Tour bosh sahifa">
           sayna<span>.</span>tour
@@ -33,7 +36,7 @@ export default function Home() {
       <main>
         <section className="container hero-wrap">
           <div className="hero">
-            <WinterScene />
+            <WinterScene showcase />
             <div className="hero-content">
               <span className="badge">Qishki takliflar ochiq</span>
               <h1 className="text-3d">Chemodanni yig&apos;ing — qolganini biz qilamiz!</h1>
@@ -52,35 +55,41 @@ export default function Home() {
         <section id="afzalliklar" className="dark-band">
           <Snowfall />
           <div className="container stack">
-            <h2>Nega bizni tanlashadi</h2>
+            <Reveal>
+              <h2 className="text-3d">Nega bizni tanlashadi</h2>
+            </Reveal>
             <div className="reasons">
-              {REASONS.map((r) => (
-                <Tilt key={r.big} className="reason" max={14}>
-                  <div className="reason-big">{r.big}</div>
-                  <div className="reason-text">{r.text}</div>
-                </Tilt>
+              {REASONS.map((r, i) => (
+                <Reveal key={r.big} delay={i * 140}>
+                  <Tilt className="reason" max={18}>
+                    <div className="reason-big">{r.big}</div>
+                    <div className="reason-text">{r.text}</div>
+                  </Tilt>
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
 
         <section id="fikrlar" className="container stack section">
-          <div className="section-head">
-            <h2>Sayohatchilar fikri</h2>
+          <Reveal className="section-head">
+            <h2 className="h2-3d">Sayohatchilar fikri</h2>
             <p>Mijozlarimiz sayohatdan to&apos;g&apos;ridan-to&apos;g&apos;ri yuborgan videolar.</p>
-          </div>
+          </Reveal>
           <VideoTestimonials />
         </section>
 
         <section id="ariza" className="container form-section">
-          <Tilt className="form-card" max={4}>
+          <Reveal>
+          <Tilt className="form-card" max={5}>
             <Snowfall />
             <div className="form-intro">
-              <h2>Ariza qoldiring — turni birga tanlaymiz</h2>
+              <h2 className="text-3d">Ariza qoldiring — turni birga tanlaymiz</h2>
               <p>Bepul maslahat. Hech qanday majburiyatsiz.</p>
             </div>
             <LeadForm />
           </Tilt>
+          </Reveal>
         </section>
       </main>
 

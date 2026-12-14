@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
  * Sichqoncha / telefon egilishiga qarab kamera biroz siljiydi.
  * Three.js faqat brauzerda, sahifa yuklangandan keyin yuklanadi — sayt sekinlashmaydi.
  */
-export default function WinterScene({ className = "" }: { className?: string }) {
+export default function WinterScene({ className = "", showcase = false }: { className?: string; showcase?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -16,13 +16,18 @@ export default function WinterScene({ className = "" }: { className?: string }) 
     let disposed = false;
     let cleanup = () => {};
 
-    import("three")
+    Promise.all([
+      import("three"),
+      import("three/examples/jsm/geometries/RoundedBoxGeometry.js"),
+      import("three/examples/jsm/environments/RoomEnvironment.js"),
+    ])
       .catch((err) => {
         console.warn("[3D] three kutubxonasi yuklanmadi. Loyiha papkasida `npm install` ni qayta ishga tushiring.", err);
         return null;
       })
-      .then((THREE) => {
-      if (disposed || !THREE) return;
+      .then((mods) => {
+      if (disposed || !mods) return;
+      const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }] = mods;
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const isMobile = window.matchMedia("(max-width: 640px)").matches;
@@ -129,7 +134,7 @@ export default function WinterScene({ className = "" }: { className?: string }) 
         new THREE.MeshBasicMaterial({ color: "#f4f7ff", fog: false })
       );
       const moonGroup = new THREE.Group();
-      moonGroup.position.set(isMobile ? 4 : 9, 9, -22);
+      moonGroup.position.set(isMobile ? 5 : 14, isMobile ? 14 : 12.5, -22);
       moonGroup.add(moon);
       const glow = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, fog: false, opacity: 0.8 })
@@ -184,6 +189,139 @@ export default function WinterScene({ className = "" }: { className?: string }) 
       );
       scene.add(snowPts);
 
+      // --- 3D chemodan va uning atrofida uchayotgan samolyot ---
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      const showGroup = new THREE.Group();
+      const spin = new THREE.Group();
+      const trailN = 60;
+      const trailPos = new Float32Array(trailN * 3);
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
+      let plane: import("three").Group | null = null;
+      if (showcase) {
+        scene.add(camera);
+        camera.add(showGroup);
+        showGroup.add(spin);
+        const warm = new THREE.PointLight("#ffd27a", 30, 14);
+        warm.position.set(-3, 3, 4);
+        showGroup.add(warm);
+
+        const mat = (color: string, rough: number, metal = 0.1) =>
+          new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap, envMapIntensity: 1.1 });
+        const yellow = mat("#ffc857", 0.28, 0.12);
+        const yellowDark = mat("#f0a52a", 0.32, 0.12);
+        const navy = mat("#0b1c3d", 0.45, 0.25);
+        const chrome = mat("#e6edf8", 0.12, 1);
+
+        const suitcase = new THREE.Group();
+        suitcase.add(new THREE.Mesh(new RoundedBoxGeometry(2.4, 3.2, 1.2, 6, 0.3), yellow));
+        // o'rtadagi zamok chizig'i
+        suitcase.add(new THREE.Mesh(new RoundedBoxGeometry(2.46, 3.26, 0.1, 3, 0.05), navy));
+        // qovurg'alar
+        for (const x of [-0.72, 0, 0.72]) {
+          const rib = new THREE.Mesh(new RoundedBoxGeometry(0.2, 2.86, 1.3, 3, 0.09), yellowDark);
+          rib.position.x = x;
+          suitcase.add(rib);
+        }
+        // tortiladigan dasta
+        for (const x of [-0.55, 0.55]) {
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 12), chrome);
+          rod.position.set(x, 2.1, -0.3);
+          suitcase.add(rod);
+        }
+        const bar = new THREE.Mesh(new RoundedBoxGeometry(1.36, 0.24, 0.24, 3, 0.1), navy);
+        bar.position.set(0, 2.66, -0.3);
+        suitcase.add(bar);
+        // g'ildiraklar
+        const wheelGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.16, 18);
+        wheelGeo.rotateZ(Math.PI / 2);
+        for (const x of [-0.92, 0.92]) for (const z of [-0.38, 0.38]) {
+          const w = new THREE.Mesh(wheelGeo, navy);
+          w.position.set(x, -1.75, z);
+          suitcase.add(w);
+        }
+        // stikerlar
+        const sticker = (draw: (c: CanvasRenderingContext2D) => void, w: number, h: number) => {
+          const cv = document.createElement("canvas");
+          cv.width = 256; cv.height = Math.round(256 * (h / w));
+          draw(cv.getContext("2d")!);
+          const tex = new THREE.CanvasTexture(cv);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = 4;
+          return new THREE.Mesh(
+            new THREE.PlaneGeometry(w, h),
+            new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, envMap, envMapIntensity: 0.5 })
+          );
+        };
+        const font = "Unbounded, Arial Black, sans-serif";
+        const s1 = sticker((c) => {
+          c.fillStyle = "#0b1c3d";
+          c.beginPath(); c.roundRect(4, 4, 248, 120, 26); c.fill();
+          c.fillStyle = "#ffc857"; c.textAlign = "center";
+          c.font = `800 46px ${font}`; c.fillText("SAYNA", 128, 62);
+          c.fillStyle = "#fff"; c.font = `700 30px ${font}`; c.fillText("TOUR", 128, 104);
+        }, 1.3, 0.65);
+        s1.position.set(-0.36, 0.7, 0.67); s1.rotation.z = 0.12;
+        const s2 = sticker((c) => {
+          c.fillStyle = "#fff"; c.beginPath(); c.arc(128, 128, 122, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = "#1d4e9e"; c.lineWidth = 12; c.lineCap = "round";
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3;
+            const ex = 128 + Math.cos(a) * 82, ey = 128 + Math.sin(a) * 82;
+            c.beginPath(); c.moveTo(128, 128); c.lineTo(ex, ey); c.stroke();
+            for (const side of [-1, 1]) {
+              const mx = 128 + Math.cos(a) * 50, my = 128 + Math.sin(a) * 50;
+              c.beginPath(); c.moveTo(mx, my);
+              c.lineTo(mx + Math.cos(a + side * 0.8) * 28, my + Math.sin(a + side * 0.8) * 28); c.stroke();
+            }
+          }
+        }, 0.8, 0.8);
+        s2.position.set(0.55, -0.55, 0.68); s2.rotation.z = -0.2;
+        const s3 = sticker((c) => {
+          c.fillStyle = "#d63a2f"; c.beginPath(); c.arc(128, 128, 122, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = "#fff"; c.lineWidth = 8; c.setLineDash([14, 10]);
+          c.beginPath(); c.arc(128, 128, 100, 0, Math.PI * 2); c.stroke();
+          c.fillStyle = "#fff"; c.textAlign = "center";
+          c.font = `800 52px ${font}`; c.fillText("QISH", 128, 146);
+        }, 0.62, 0.62);
+        s3.position.set(-0.6, -0.9, 0.68); s3.rotation.z = 0.25;
+        suitcase.add(s1, s2, s3);
+        spin.add(suitcase);
+
+        // Samolyot (+z tomonga qaragan)
+        plane = new THREE.Group();
+        const white = mat("#ffffff", 0.3, 0.05);
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.5, 6, 14), white);
+        body.rotation.x = Math.PI / 2;
+        plane.add(body);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 1.1, 14, 1, true), mat("#1d4e9e", 0.35));
+        band.rotation.x = Math.PI / 2; band.position.z = 0.1; band.scale.set(1, 1, 0.35); band.position.y = 0.06;
+        plane.add(band);
+        const wing = new THREE.Mesh(new RoundedBoxGeometry(2.6, 0.06, 0.5, 2, 0.03), white);
+        wing.position.set(0, -0.05, 0.05);
+        plane.add(wing);
+        const tailW = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.05, 0.3, 2, 0.02), white);
+        tailW.position.set(0, 0.05, -0.85);
+        plane.add(tailW);
+        const fin = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.5, 0.4, 2, 0.02), mat("#ffc857", 0.3));
+        fin.position.set(0, 0.32, -0.82);
+        plane.add(fin);
+        for (const x of [-0.6, 0.6]) {
+          const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.42, 12), navy);
+          eng.rotation.x = Math.PI / 2; eng.position.set(x, -0.18, 0.18);
+          plane.add(eng);
+        }
+        plane.scale.setScalar(0.75);
+        showGroup.add(plane);
+
+        const trail = new THREE.Points(
+          trailGeo,
+          new THREE.PointsMaterial({ size: 0.09, color: "#ffffff", transparent: true, opacity: 0.75, depthWrite: false, fog: false })
+        );
+        showGroup.add(trail);
+      }
+
       // --- O'lcham ---
       const resize = () => {
         const w = host.clientWidth, h = host.clientHeight;
@@ -193,6 +331,18 @@ export default function WinterScene({ className = "" }: { className?: string }) 
         // Tor ekranda kamerani orqaga suramiz — tog'lar sig'sin
         camera.position.z = camBase.z + (w / h < 1 ? 5 : 0);
         camera.updateProjectionMatrix();
+        if (showcase) {
+          const depth = 10;
+          const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * depth;
+          const halfW = halfH * camera.aspect;
+          if (camera.aspect > 1.1) {
+            showGroup.position.set(halfW * 0.5, -0.2, -depth);
+            showGroup.scale.setScalar(Math.min(1.15, halfH / 4));
+          } else {
+            showGroup.position.set(0.25, -halfH + 2.1, -depth);
+            showGroup.scale.setScalar(0.62);
+          }
+        }
       };
       const ro = new ResizeObserver(resize);
       ro.observe(host);
@@ -211,6 +361,40 @@ export default function WinterScene({ className = "" }: { className?: string }) 
       let visible = true;
       const io = new IntersectionObserver(([en]) => (visible = en.isIntersecting));
       io.observe(host);
+
+      let scrollK = 0;
+      const onScroll = () => {
+        scrollK = THREE.MathUtils.clamp(window.scrollY / Math.max(1, host.clientHeight), 0, 1.5);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+
+      const orbit = (a: number, out: import("three").Vector3) =>
+        out.set(Math.cos(a) * 2.7, 0.5 + Math.sin(a * 2) * 0.45, Math.sin(a) * 1.9);
+      const pA = new THREE.Vector3(), pB = new THREE.Vector3();
+      let trailHead = 0;
+
+      const animateShowcase = (t: number) => {
+        if (!showcase || !plane) return;
+        spin.rotation.y = t * 0.45 + target.x * 0.6 + scrollK * 3;
+        spin.rotation.x = -0.12 + target.y * 0.15;
+        spin.rotation.z = Math.sin(t * 0.8) * 0.06;
+        spin.position.y = Math.sin(t * 1.2) * 0.25;
+        const a = t * 0.7;
+        orbit(a, pA);
+        orbit(a + 0.05, pB);
+        plane.position.copy(pA);
+        plane.lookAt(pB.clone().applyMatrix4(showGroup.matrixWorld));
+        plane.rotateZ(-0.45);
+        // iz
+        trailHead = (trailHead + 1) % trailN;
+        trailPos[trailHead * 3] = pA.x; trailPos[trailHead * 3 + 1] = pA.y; trailPos[trailHead * 3 + 2] = pA.z;
+        trailGeo.attributes.position.needsUpdate = true;
+      };
+      if (showcase) for (let i = 0; i < trailN; i++) {
+        orbit(-i * 0.04, pA);
+        trailPos.set([pA.x, pA.y, pA.z], i * 3);
+      }
 
       const clock = new THREE.Clock();
       let raf = 0;
@@ -234,7 +418,10 @@ export default function WinterScene({ className = "" }: { className?: string }) 
 
         camera.position.x += (target.x * 1.6 - camera.position.x) * 0.04;
         camera.position.y += (camBase.y - target.y * 0.6 - camera.position.y) * 0.04;
+        camera.position.z += (camBase.z + (camera.aspect < 1 ? 5 : 0) - scrollK * 3 - camera.position.z) * 0.08;
         camera.lookAt(lookAt);
+        camera.updateMatrixWorld();
+        animateShowcase(t);
         glow.material.opacity = 0.75 + Math.sin(t * 1.3) * 0.08;
 
         renderer.render(scene, camera);
@@ -242,6 +429,8 @@ export default function WinterScene({ className = "" }: { className?: string }) 
 
       if (reduceMotion) {
         camera.lookAt(lookAt);
+        camera.updateMatrixWorld();
+        animateShowcase(1.2);
         renderer.render(scene, camera);
       } else {
         tick();
@@ -253,6 +442,9 @@ export default function WinterScene({ className = "" }: { className?: string }) 
         ro.disconnect();
         io.disconnect();
         window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("scroll", onScroll);
+        envMap.dispose();
+        pmrem.dispose();
         scene.traverse((o) => {
           const m = o as import("three").Mesh;
           m.geometry?.dispose();

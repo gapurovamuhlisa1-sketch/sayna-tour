@@ -230,3 +230,84 @@ h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -1px; line-height: 1.1; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+/* ===================== 3D kuchaytirish ===================== */
+/* Sahifa orqasidagi 3D qor parchalari */
+.flakes3d { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.5s ease; }
+.flakes3d.ready { opacity: 1; }
+.flakes3d canvas { display: block; width: 100%; height: 100%; }
+
+/* Ekranga kirganda 3D aylanib chiqish */
+.r3d { transition: opacity .9s ease, transform 1.1s cubic-bezier(.2,.9,.25,1); transform-origin: 50% 100%; }
+.r3d-up { opacity: 0; transform: perspective(1100px) rotateX(48deg) translateY(90px) translateZ(-160px); }
+.r3d-left { opacity: 0; transform: perspective(1100px) rotateY(-55deg) translateX(-80px) translateZ(-160px); transform-origin: 0 50%; }
+.r3d-right { opacity: 0; transform: perspective(1100px) rotateY(55deg) translateX(80px) translateZ(-160px); transform-origin: 100% 50%; }
+.r3d.in { opacity: 1; transform: none; }
+
+/* Och fondagi sarlavhalar uchun qalin 3D harflar */
+.h2-3d {
+  color: var(--navy);
+  text-shadow: 0 1px 0 #c9d8f2, 0 2px 0 #b9cbec, 0 3px 0 #a8bee6, 0 4px 0 #97b1df, 0 5px 0 #86a4d8, 0 14px 22px rgba(11,28,61,.25);
+}
+
+/* Hero: kirish animatsiyasi */
+.hero-content > * { animation: rise3d 1s cubic-bezier(.2,.9,.25,1) both; }
+.hero-content > :nth-child(2) { animation-delay: .12s; }
+.hero-content > :nth-child(3) { animation-delay: .24s; }
+.hero-content > :nth-child(4) { animation-delay: .36s; }
+@keyframes rise3d { from { opacity: 0; transform: perspective(900px) rotateX(70deg) translateY(50px); } to { opacity: 1; transform: none; } }
+.hero h1 { transform-origin: 0 100%; }
+.hero::after { background: linear-gradient(100deg, rgba(12,34,80,.78) 0%, rgba(12,34,80,.5) 38%, rgba(12,34,80,0) 60%); }
+
+/* Qalin 3D kartochkalar (yon qirrasi ko'rinadi) */
+.reason {
+  box-shadow:
+    0 2px 0 #1f3b6e, 0 4px 0 #1c3666, 0 6px 0 #19315e, 0 8px 0 #162c56, 0 10px 0 #13274e, 0 12px 0 #102246,
+    0 40px 50px -16px rgba(0,0,0,.7);
+}
+.reason .reason-big { transform: translateZ(80px); text-shadow: 0 3px 0 #c98f17, 0 6px 0 #a87511, 0 14px 20px rgba(0,0,0,.45); }
+.reason .reason-text { transform: translateZ(40px); }
+
+.form-card {
+  box-shadow:
+    0 3px 0 #1a4690, 0 6px 0 #173f82, 0 9px 0 #143874, 0 12px 0 #113166, 0 15px 0 #0e2a58,
+    0 60px 80px -30px rgba(11,28,61,.65);
+}
+.form-card .lead-form { transform: translateZ(40px); }
+.form-intro { transform: translateZ(60px); }
+
+/* Video kartochkalar — 3D "coverflow" */
+.video-grid { perspective: 1600px; }
+@media (min-width: 900px) {
+  .video-grid > .r3d:nth-child(1) .video-card { transform: perspective(1400px) rotateY(24deg) translateZ(-30px); transform-origin: 100% 50%; }
+  .video-grid > .r3d:nth-child(3) .video-card { transform: perspective(1400px) rotateY(-24deg) translateZ(-30px); transform-origin: 0 50%; }
+  .video-grid > .r3d:nth-child(2) .video-card { transform: perspective(1400px) translateZ(60px) translateY(-14px); }
+  .video-card { transition: transform .6s cubic-bezier(.2,.9,.25,1); }
+  .video-grid > .r3d .video-card:hover { transform: perspective(1400px) translateZ(90px) translateY(-10px); }
+}
+.video-frame {
+  box-shadow: 0 3px 0 #0b1c3d, 0 6px 0 #091733, 0 9px 0 #07122a, 0 40px 60px -25px rgba(11,28,61,.7);
+}
+.play-btn { box-shadow: 0 6px 0 #c98f17, 0 18px 30px rgba(0,0,0,.4); }
+
+/* Hero sahifa pastga aylantirilganda orqaga yotadi */
+@supports (animation-timeline: view()) {
+  .hero { animation: heroTilt linear both; animation-timeline: view(); animation-range: exit 0% exit 90%; transform-origin: 50% 100%; }
+  @keyframes heroTilt { to { transform: perspective(1400px) rotateX(22deg) scale(.9); opacity: .35; } }
+}
+
+@media (max-width: 640px) {
+  .reason .reason-big { transform: none; }
+  .header .nav { display: none; }
+  .header { padding-top: 18px; padding-bottom: 14px; }
+  .hero-wrap { padding-top: 8px; }
+  .hero { padding: 32px 22px 270px; gap: 0; }
+  .hero-content { gap: 18px; }
+  .hero h1 { font-size: 34px; letter-spacing: -1px; }
+  .hero-text { font-size: 16px; }
+  .hero-actions .btn-light { display: none; }
+  .btn { padding: 17px 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r3d { opacity: 1 !important; transform: none !important; }
+}
