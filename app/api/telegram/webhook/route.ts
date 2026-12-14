@@ -234,7 +234,22 @@ export async function POST(req: NextRequest) {
 }
 
 // Brauzerda ochilsa — ishlayotganini ko'rsatadi
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // Webhook uzilib qolgan bo'lsa (?fix=1): navbatdagi xabarlardan guruhlarni topadi va webhookni qayta ulaydi.
+  // Faqat webhook bo'sh bo'lganda ishlaydi — ishlab turgan ulanishga tegmaydi.
+  if (req.nextUrl.searchParams.get("fix") === "1") {
+    const cur = await tg<{ url?: string }>("getWebhookInfo", {});
+    if (cur.url) return NextResponse.json({ ok: true, note: "webhook allaqachon ulangan", url: cur.url });
+    const updates = await tg<TgUpdate[]>("getUpdates", { limit: 100, timeout: 0 }).catch(() => []);
+    const chats = new Map<number, { title?: string; type?: string }>();
+    for (const u of updates) {
+      const c = u.message?.chat ?? u.callback_query?.message?.chat;
+      if (c) chats.set(c.id, { title: c.title, type: c.type });
+    }
+    const url = `${req.nextUrl.origin}/api/telegram/webhook`;
+    await tg("setWebhook", { url, secret_token: webhookSecret(), allowed_updates: ["message", "callback_query"] });
+    return NextResponse.json({ ok: true, webhook: url, chats: [...chats].map(([id, c]) => ({ id, ...c })) });
+  }
   // Tashxis: webhook holati va bot sozlamalari (maxfiy ma'lumot qaytarmaydi)
   const info = await tg<Record<string, unknown>>("getWebhookInfo", {}).catch((e): Record<string, unknown> => ({ error: String(e) }));
   const me = await tg<Record<string, unknown>>("getMe", {}).catch((e): Record<string, unknown> => ({ error: String(e) }));
